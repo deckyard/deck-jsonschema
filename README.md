@@ -9,6 +9,8 @@ draft 2020-12 schema in [Jennifer](https://jennifer-lang.dev/), and reports
 every failure with a JSON Pointer to the value and to the keyword. Passes every
 required test in the official JSON-Schema-Test-Suite.
 
+This deck is part of [Deckyard](https://github.com/deckyard), community decks for [Jennifer](https://jennifer-lang.dev/).
+
 **[Documentation](https://deckyard.github.io/deck-jsonschema/)**
 
 ## Install
