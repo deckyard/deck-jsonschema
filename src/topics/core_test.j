@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # jsonschema - white-box tests for the core topic, and the harness that runs
 # the JSON-Schema-Test-Suite files in testdata/suite. Each topic's overlay runs
@@ -76,7 +76,8 @@ func runSuiteFile(name as string, formats as bool) {
             if (json.asBool($c, "/valid")) {
                 $want = "valid";
             }
-            if (caseOutcome(json.get($group, "/schema"), json.get($c, "/data"), $formats) != $want) {
+            if (caseOutcome(json.get($group, "/schema"), json.get($c, "/data"), $formats) !=
+                $want) {
                 $wrong[] = $title + " / " + json.asString($c, "/description");
             }
         }
@@ -238,7 +239,8 @@ func testSuiteBooleanSchema() {
  * Run a check under `n` extra calls, reporting how it ended.
  *
  * @param n {int} how many calls deep to start it
- * @param check {string} `regex` (`isRegex`), `pattern` (`patternMatches`) or `ref` (`resolveRef` with a percent-encoded pointer)
+ * @param check {string} `regex` (`isRegex`), `pattern` (`patternMatches`) or `ref` (`resolveRef`
+ *   with a percent-encoded pointer)
  * @return {string} `true`, `false`, or the kind of the error it threw
  */
 func atDepth(n as int, check as string) {

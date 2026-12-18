@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # jsonschema - white-box tests for the objects topic.
 # Spliced into jsonschema_test.j via include - run with:
@@ -51,7 +51,8 @@ func testOptionalDependenciesCompatibility() {
 }
 
 func testAdditionalPropertiesNamesTheProperty() {
-    def s as Schema init compile(json.decode('{"properties": {"a": true}, "additionalProperties": false}'));
+    def s as Schema init compile(json.decode('{"properties": {"a": true},' +
+        ' "additionalProperties": false}'));
     def r as Result init validate($s, json.decode('{"a": 1, "b": 2}'));
     testing.assertEqual($r.errors[0].message, 'property "b" is not allowed');
     testing.assertEqual($r.errors[0].instancePath, "");
@@ -83,7 +84,8 @@ func testRequiredListsWhatIsMissing() {
 }
 
 func testCoveredSeesBothKeywords() {
-    def node as json.Value init json.decode('{"properties": {"a": true}, "patternProperties": {"^x": true}}');
+    def node as json.Value init json.decode('{"properties": {"a": true},' +
+        ' "patternProperties": {"^x": true}}');
     def s as Schema init compile(json.decode("true"));
     def here as Here init start($s, false);
     testing.assertTrue(covered($s, $node, $here, "a"));
@@ -92,7 +94,8 @@ func testCoveredSeesBothKeywords() {
 }
 
 func testDependenciesKeywordBothForms() {
-    def s as Schema init compile(json.decode('{"dependencies": {"a": ["b"], "c": {"required": ["d"]}}}'));
+    def s as Schema init compile(json.decode('{"dependencies": {"a": ["b"],' +
+        ' "c": {"required": ["d"]}}}'));
     testing.assertFalse(isValid($s, json.decode('{"a": 1}')));
     testing.assertFalse(isValid($s, json.decode('{"c": 1}')));
     testing.assertTrue(isValid($s, json.decode('{"a": 1, "b": 2, "c": 3, "d": 4}')));
@@ -117,13 +120,13 @@ func testMessagesQuoteAndShortenNames() {
         compile(json.decode('{"dependentRequired": {"a\nb": ["c d"]}}')),
         $inst);
     testing.assertEqual($dep.errors[0].message, '"a\nb" requires "c d"');
-    testing.assertEqual(
-        validate(compile(json.decode('{"dependencies": {"a\nb": ["c"]}}')), $inst).errors[0].message,
-        '"a\nb" requires "c"');
+    $dep = validate(compile(json.decode('{"dependencies": {"a\nb": ["c"]}}')), $inst);
+    testing.assertEqual($dep.errors[0].message, '"a\nb" requires "c"');
 }
 
 func testPropertiesWalksTheSmallerSide() {
-    def s as Schema init compile(json.decode('{"properties": {"a": {"type": "string"}, "b": true, "c": true}}'));
+    def s as Schema init compile(json.decode('{"properties": {"a": {"type": "string"}, "b": true,' +
+        ' "c": true}}'));
     testing.assertFalse(isValid($s, json.decode('{"a": 1}')));
     testing.assertTrue(isValid($s, json.decode('{"a": "x", "z": 1}')));
     def small as Schema init compile(json.decode('{"properties": {"a": {"type": "string"}}}'));

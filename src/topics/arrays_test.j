@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # jsonschema - white-box tests for the arrays topic.
 # Spliced into jsonschema_test.j via include - run with:
@@ -43,7 +43,8 @@ func testSuiteUnevaluatedItems() {
 }
 
 func testItemsAfterAShortArray() {
-    def s as Schema init compile(json.decode('{"prefixItems": [true, true, true], "items": false}'));
+    def s as Schema init compile(json.decode('{"prefixItems": [true, true, true],' +
+        ' "items": false}'));
     testing.assertTrue(isValid($s, json.decode("[1]")));
     testing.assertFalse(isValid($s, json.decode("[1, 2, 3, 4]")));
 }
@@ -75,7 +76,8 @@ func testUniqueItemsGroupsEqualValues() {
 }
 
 func testItemAnnotationsStayWithTheItem() {
-    def s as Schema init compile(json.decode('{"prefixItems": [{"contains": true}], "unevaluatedItems": false}'));
+    def s as Schema init compile(json.decode('{"prefixItems": [{"contains": true}],' +
+        ' "unevaluatedItems": false}'));
     testing.assertFalse(isValid($s, json.decode("[[1, 1], 2]")));
     testing.assertFalse(validate($s, json.decode("[[1, 1], 2]")).valid);
     testing.assertTrue(isValid($s, json.decode("[[1, 1]]")));

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # jsonschema - white-box tests for the formats topic.
 # Spliced into jsonschema_test.j via include - run with:
@@ -144,7 +144,8 @@ func testRegexFormatLetsTheCallLimitThrough() {
 def const FORMAT_VOCAB as Registry init register(
     registry(),
     "https://example.test/format-meta",
-    json.decode('{"$vocabulary": {"https://json-schema.org/draft/2020-12/vocab/core": true, "https://json-schema.org/draft/2020-12/vocab/format-assertion": true}}'));
+    json.decode('{"$vocabulary": {"https://json-schema.org/draft/2020-12/vocab/core": true,' +
+        ' "https://json-schema.org/draft/2020-12/vocab/format-assertion": true}}'));
 
 /**
  * Compile `{"format": name}` under the format-assertion vocabulary.

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # jsonschema - evaluation: `validate` and `isValid`, the dispatcher that runs a schema
 # object's keywords, references, and the in-place applicators (`allOf`,
@@ -71,7 +71,7 @@ def const KEYWORDS as map of string to int init {
  *   if the instance is nested too deeply to evaluate
  * @example def r as jsonschema.Result init jsonschema.validate($s, json.decode('"hi"'));
  */
-export func validate(s as Schema, instance as json.Value) {
+export func validate(s as Schema, instance as json.Value) as Result {
     # A reached call-depth limit is kind "limit" and passes on unchanged.
     def o as Outcome init evaluate($s, $s.root, start($s, false), $instance);
     return Result{valid: $o.valid, errors: $o.errors};
@@ -91,7 +91,7 @@ export func validate(s as Schema, instance as json.Value) {
  *   it; kind `"limit"` (the interpreter's call-depth limit, passed on unchanged)
  *   if the instance is nested too deeply to evaluate
  */
-export func isValid(s as Schema, instance as json.Value) {
+export func isValid(s as Schema, instance as json.Value) as bool {
     # A reached call-depth limit is kind "limit" and passes on unchanged.
     return evaluate($s, $s.root, start($s, true), $instance).valid;
 }
@@ -105,7 +105,7 @@ export func isValid(s as Schema, instance as json.Value) {
  * @return {string} the report, `""` for a valid result
  * @example io.printf("%s", jsonschema.describe($r));
  */
-export func describe(r as Result) {
+export func describe(r as Result) as string {
     def lines as list of string init [];
     for (def e in $r.errors) {
         def at as string init $e.instancePath;

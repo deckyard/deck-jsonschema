@@ -51,7 +51,7 @@ if (not $r.valid) {
 
 ## Requirements
 
-Jennifer 0.28.0 or newer. Pure computation: no network, no capabilities. Not
+Jennifer 0.29.0 or newer. Pure computation: no network, no capabilities. Not
 tested on `jennifer-tiny`.
 
 ## Development

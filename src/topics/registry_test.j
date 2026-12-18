@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # jsonschema - white-box tests for the registry topic.
 # Spliced into jsonschema_test.j via include - run with:
@@ -89,7 +89,8 @@ func testCompileUsesTheRootId() {
 }
 
 func testIndexRecordsAnchorsAndEmbeddedResources() {
-    def doc as json.Value init json.decode('{"$id": "https://x.test/r", "$defs": {"a": {"$anchor": "here"}, "b": {"$id": "b.json", "$dynamicAnchor": "d"}}}');
+    def doc as json.Value init json.decode('{"$id": "https://x.test/r",' +
+        ' "$defs": {"a": {"$anchor": "here"}, "b": {"$id": "b.json", "$dynamicAnchor": "d"}}}');
     def reg as Registry init indexDocument(registry(), $doc, DEFAULT_BASE);
     testing.assertTrue(maps.has($reg.resources, "https://x.test/r"));
     testing.assertTrue(maps.has($reg.resources, "https://x.test/b.json"));
@@ -99,7 +100,8 @@ func testIndexRecordsAnchorsAndEmbeddedResources() {
 
 func testMetaSchemasLoadOnlyWhenReferenced() {
     testing.assertFalse(compile(json.decode('{"type": "string"}')).registry.meta);
-    def s as Schema init compile(json.decode('{"$ref": "https://json-schema.org/draft/2020-12/schema"}'));
+    def s as Schema init compile(json.decode('{"$ref": ' +
+        '"https://json-schema.org/draft/2020-12/schema"}'));
     testing.assertTrue($s.registry.meta);
     testing.assertTrue(isValid($s, json.decode('{"type": "string"}')));
     testing.assertFalse(isValid($s, json.decode('{"type": 3}')));
@@ -107,12 +109,14 @@ func testMetaSchemasLoadOnlyWhenReferenced() {
 }
 
 func testRefersToMeta() {
-    testing.assertTrue(refersToMeta(json.decode('{"$ref": "https://json-schema.org/draft/2020-12/meta/core"}')));
+    testing.assertTrue(refersToMeta(json.decode('{"$ref": ' +
+        '"https://json-schema.org/draft/2020-12/meta/core"}')));
     testing.assertFalse(refersToMeta(json.decode('{"$ref": "#/$defs/a"}')));
 }
 
 func testSubschemasSkipsData() {
-    def node as json.Value init json.decode('{"properties": {"a/b": true}, "allOf": [true, false], "not": true, "enum": [{"$id": "x"}]}');
+    def node as json.Value init json.decode('{"properties": {"a/b": true},' +
+        ' "allOf": [true, false], "not": true, "enum": [{"$id": "x"}]}');
     def found as list of string init subschemas($node);
     testing.assertContains($found, "/properties/a~1b");
     testing.assertContains($found, "/allOf/1");
@@ -121,7 +125,8 @@ func testSubschemasSkipsData() {
 }
 
 func testResolveRefFollowsPointersAndAnchors() {
-    def s as Schema init compile(json.decode('{"$defs": {"n": {"$anchor": "num", "type": "number"}}}'));
+    def s as Schema init compile(json.decode('{"$defs": {"n": {"$anchor": "num",' +
+        ' "type": "number"}}}'));
     testing.assertEqual(resolveRef($s, $s.base, "#/$defs/n").location, DEFAULT_BASE + "#/$defs/n");
     testing.assertEqual(json.asString(resolveRef($s, $s.base, "#num").node, "/type"), "number");
     testing.assertEqual(resolveRef($s, $s.base, "#nowhere").location, "");
@@ -129,7 +134,8 @@ func testResolveRefFollowsPointersAndAnchors() {
 }
 
 func testWalkPointerPicksUpIds() {
-    def doc as json.Value init json.decode('{"$defs": {"inner": {"$id": "sub/inner.json", "type": "string"}}}');
+    def doc as json.Value init json.decode('{"$defs": {"inner": {"$id": "sub/inner.json",' +
+        ' "type": "string"}}}');
     def t as Target init walkPointer($doc, "https://x.test/root.json", "/$defs/inner", "loc");
     testing.assertEqual($t.base, "https://x.test/sub/inner.json");
     testing.assertEqual(
@@ -170,7 +176,8 @@ func failUnknownRequiredVocabulary() {
     def reg as Registry init register(
         registry(),
         "https://example.test/meta",
-        json.decode('{"$vocabulary": {"https://json-schema.org/draft/2020-12/vocab/core": true, "https://example.test/vocab/unknown": true}}'));
+        json.decode('{"$vocabulary": {"https://json-schema.org/draft/2020-12/vocab/core": true,' +
+            ' "https://example.test/vocab/unknown": true}}'));
     compileWith(json.decode('{"$schema": "https://example.test/meta"}'), $reg);
 }
 
@@ -179,7 +186,8 @@ func testUnknownRequiredVocabularyIsRefused() {
     def reg as Registry init register(
         registry(),
         "https://example.test/meta",
-        json.decode('{"$vocabulary": {"https://json-schema.org/draft/2020-12/vocab/validation": true, "https://example.test/vocab/unknown": false}}'));
+        json.decode('{"$vocabulary": {"https://json-schema.org/draft/2020-12/vocab/validation":' +
+            ' true, "https://example.test/vocab/unknown": false}}'));
     def s as Schema init compileWith(
         json.decode('{"$schema": "https://example.test/meta", "type": "string"}'),
         $reg);
@@ -190,31 +198,39 @@ func testVocabulariesArePerResource() {
     def reg as Registry init register(
         registry(),
         "https://example.test/novalid",
-        json.decode('{"$vocabulary": {"https://json-schema.org/draft/2020-12/vocab/core": true, "https://json-schema.org/draft/2020-12/vocab/applicator": true}}'));
+        json.decode('{"$vocabulary": {"https://json-schema.org/draft/2020-12/vocab/core": true,' +
+            ' "https://json-schema.org/draft/2020-12/vocab/applicator": true}}'));
     $reg = register(
         $reg,
         "https://example.test/int",
-        json.decode('{"$schema": "https://json-schema.org/draft/2020-12/schema", "type": "integer"}'));
+        json.decode('{"$schema": "https://json-schema.org/draft/2020-12/schema",' +
+            ' "type": "integer"}'));
     def s as Schema init compileWith(
-        json.decode('{"$schema": "https://example.test/novalid", "$ref": "https://example.test/int", "minimum": 5}'),
+        json.decode('{"$schema": "https://example.test/novalid",' +
+            ' "$ref": "https://example.test/int", "minimum": 5}'),
         $reg);
     testing.assertFalse($s.validation);
     testing.assertFalse(isValid($s, json.decode('"x"')));
     testing.assertTrue(isValid($s, json.decode("1")));
     def nested as Schema init compileWith(
-        json.decode('{"$schema": "https://example.test/novalid", "properties": {"a": {"$id": "https://example.test/a", "$schema": "https://json-schema.org/draft/2020-12/schema", "type": "integer"}}, "type": "object"}'),
+        json.decode('{"$schema": "https://example.test/novalid",' +
+            ' "properties": {"a": {"$id": "https://example.test/a",' +
+            ' "$schema": "https://json-schema.org/draft/2020-12/schema", "type": "integer"}},' +
+            ' "type": "object"}'),
         $reg);
     testing.assertFalse(isValid($nested, json.decode('{"a": "x"}')));
     testing.assertTrue(isValid($nested, json.decode("3")));
 }
 
 func testCompileResolvesAhead() {
-    def s as Schema init compile(json.decode('{"$defs": {"n": {"pattern": "a.b", "patternProperties": {"^x": true}}}, "$ref": "#/$defs/n"}'));
+    def s as Schema init compile(json.decode('{"$defs": {"n": {"pattern": "a.b",' +
+        ' "patternProperties": {"^x": true}}}, "$ref": "#/$defs/n"}'));
     testing.assertTrue(maps.has($s.targets, DEFAULT_BASE + " #/$defs/n"));
     testing.assertEqual($s.bases[DEFAULT_BASE + " #/$defs/n"], DEFAULT_BASE);
     testing.assertEqual($s.patterns["^x"], "^x");
     testing.assertTrue(strings.startsWith($s.patterns["a.b"], "a[^"));
-    def meta as Schema init compile(json.decode('{"$ref": "https://json-schema.org/draft/2020-12/schema"}'));
+    def meta as Schema init compile(json.decode('{"$ref": ' +
+        '"https://json-schema.org/draft/2020-12/schema"}'));
     testing.assertTrue(maps.has(
         $meta.targets,
         "https://json-schema.org/draft/2020-12/schema meta/core"));

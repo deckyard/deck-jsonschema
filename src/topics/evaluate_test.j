@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # jsonschema - white-box tests for the evaluate topic.
 # Spliced into jsonschema_test.j via include - run with:
@@ -68,7 +68,8 @@ func testOptionalDynamicRef() {
 }
 
 func testValidateReportsEveryError() {
-    def s as Schema init compile(json.decode('{"properties": {"a": {"type": "string"}, "b": {"minimum": 3}}, "required": ["c"]}'));
+    def s as Schema init compile(json.decode('{"properties": {"a": {"type": "string"},' +
+        ' "b": {"minimum": 3}}, "required": ["c"]}'));
     def r as Result init validate($s, json.decode('{"a": 1, "b": 2}'));
     testing.assertFalse($r.valid);
     testing.assertEqual(len($r.errors), 3);
@@ -85,7 +86,8 @@ func testIsValidStopsEarly() {
 }
 
 func testSchemaPathFollowsRefs() {
-    def s as Schema init compile(json.decode('{"$defs": {"pos": {"minimum": 1}}, "items": {"$ref": "#/$defs/pos"}}'));
+    def s as Schema init compile(json.decode('{"$defs": {"pos": {"minimum": 1}},' +
+        ' "items": {"$ref": "#/$defs/pos"}}'));
     def r as Result init validate($s, json.decode("[1, 0]"));
     testing.assertEqual($r.errors[0].instancePath, "/1");
     testing.assertEqual($r.errors[0].schemaPath, "/items/$ref/minimum");
@@ -123,7 +125,8 @@ func testUnresolvableRefIsASchemaError() {
 
 func failRefCycle() {
     validate(
-        compile(json.decode('{"$defs": {"a": {"$ref": "#/$defs/b"}, "b": {"$ref": "#/$defs/a"}}, "$ref": "#/$defs/a"}')),
+        compile(json.decode('{"$defs": {"a": {"$ref": "#/$defs/b"}, "b": {"$ref": "#/$defs/a"}},' +
+            ' "$ref": "#/$defs/a"}')),
         json.decode("1"));
 }
 

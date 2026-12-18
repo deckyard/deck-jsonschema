@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # jsonschema - schema resources and how a reference finds one: indexing `$id`, `$anchor`
 # and `$dynamicAnchor`, the `Registry` of known documents, and `compile`.
@@ -18,7 +18,8 @@ def const STANDARD_META as string init "https://json-schema.org/draft/2020-12/sc
 # The validation and format-assertion vocabularies, and the keywords the
 # validation vocabulary owns.
 def const VOCAB_VALIDATION as string init "https://json-schema.org/draft/2020-12/vocab/validation";
-def const VOCAB_FORMAT_ASSERTION as string init "https://json-schema.org/draft/2020-12/vocab/format-assertion";
+def const VOCAB_FORMAT_ASSERTION as string init "https://json-schema.org/draft/2020-12/vocab/" +
+    "format-assertion";
 
 # Every 2020-12 vocabulary. A meta-schema that requires (`true`) any other
 # is refused, as Core 8.1.2 asks.
@@ -113,10 +114,13 @@ export def struct Registry {
  * @field registry {Registry} every resource its references can reach
  * @field formats {bool} whether `assertFormats` switched `format` assertion on everywhere
  * @field validation {bool} whether the validation vocabulary is in force at the root
- * @field dialects {map of string to int} resource URI to its vocabularies, for each reachable resource with a `$schema`: 1 validation, plus 2 format assertion
- * @field targets {map of string to json.Value} `base + " " + ref` to the schema a `$ref` or `$dynamicRef` resolves to
+ * @field dialects {map of string to int} resource URI to its vocabularies, for each reachable
+ *   resource with a `$schema`: 1 validation, plus 2 format assertion
+ * @field targets {map of string to json.Value} `base + " " + ref` to the schema a `$ref` or
+ *   `$dynamicRef` resolves to
  * @field bases {map of string to string} the same keys to that schema's base URI
- * @field patterns {map of string to string} each `pattern` and `patternProperties` name to its RE2 form
+ * @field patterns {map of string to string} each `pattern` and `patternProperties` name to its RE2
+ *   form
  */
 export def struct Schema {
     root as json.Value,
@@ -178,7 +182,7 @@ def struct Target {
  *
  * @return {Registry} a registry with no documents
  */
-export func registry() {
+export func registry() as Registry {
     return Registry{resources: {}, anchors: {}, dynamic: {}, meta: false};
 }
 
@@ -196,7 +200,7 @@ export func registry() {
  * @throws {Error} kind `jsonschema` if `uri` is not absolute
  * @example $reg = jsonschema.register($reg, "https://example.com/address.json", $doc);
  */
-export func register(reg as Registry, uri as string, schema as json.Value) {
+export func register(reg as Registry, uri as string, schema as json.Value) as Registry {
     if (not isAbsolute($uri)) {
         throw Error{kind: ERROR_KIND, message: "a registered URI must be absolute: " + $uri};
     }
@@ -214,7 +218,7 @@ export func register(reg as Registry, uri as string, schema as json.Value) {
  *   through the format-assertion vocabulary that this deck cannot check
  * @example def s as jsonschema.Schema init jsonschema.compile(json.decode('{"type": "string"}'));
  */
-export func compile(schema as json.Value) {
+export func compile(schema as json.Value) as Schema {
     return compileWith($schema, registry());
 }
 
@@ -226,7 +230,7 @@ export func compile(schema as json.Value) {
  * @return {Schema} the compiled schema
  * @throws {Error} kind `jsonschema` as `compile` does
  */
-export func compileWith(schema as json.Value, reg as Registry) {
+export func compileWith(schema as json.Value, reg as Registry) as Schema {
     def t as string init json.typeOf($schema);
     if ($t != "map" and $t != "bool") {
         throw Error{kind: ERROR_KIND, message: "a schema is an object or a boolean, not " + $t};
@@ -480,7 +484,7 @@ func dialect(s as Schema, base as string, meta as string, pointer as string) {
  * @param on {bool} whether `format` should fail values it does not match
  * @return {Schema} the schema with the setting changed
  */
-export func assertFormats(s as Schema, on as bool) {
+export func assertFormats(s as Schema, on as bool) as Schema {
     def out as Schema init $s;
     $out.formats = $on;
     return $out;

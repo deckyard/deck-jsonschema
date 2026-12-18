@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # jsonschema - format assertion: for a schema switched on with `assertFormats($s, true)`,
 # and in a resource whose meta-schema lists the format-assertion vocabulary.
@@ -39,8 +39,10 @@ def const UNCHECKED_FORMATS as map of string to bool init {
 };
 
 # An ISO 8601 duration as RFC 3339 appendix A defines it.
-def const DURATION_TIME as string init "T(?:[0-9]+H(?:[0-9]+M(?:[0-9]+S)?)?|[0-9]+M(?:[0-9]+S)?|[0-9]+S)";
-def const DURATION_DATE as string init "(?:[0-9]+D|[0-9]+M(?:[0-9]+D)?|[0-9]+Y(?:[0-9]+M(?:[0-9]+D)?)?)";
+def const DURATION_TIME as string init "T(?:[0-9]+H(?:[0-9]+M(?:[0-9]+S)?)?|" +
+    "[0-9]+M(?:[0-9]+S)?|[0-9]+S)";
+def const DURATION_DATE as string init "(?:[0-9]+D|[0-9]+M(?:[0-9]+D)?|" +
+    "[0-9]+Y(?:[0-9]+M(?:[0-9]+D)?)?)";
 
 # The characters RFC 3986 allows in a URI, outside percent-encoding.
 def const URI_CHARS as string init "[A-Za-z0-9._~:/?#@!$&'()*+,;=%\\[\\]-]*";
@@ -133,7 +135,8 @@ func isDate(s as string) {
  */
 func isTime(s as string) {
     def m as regex.Match init regex.find(
-        "^([0-9]\{2\}):([0-9]\{2\}):([0-9]\{2\})(?:\\.[0-9]+)?(?:([Zz])|([+-])([0-9]\{2\}):([0-9]\{2\}))$",
+        "^([0-9]\{2\}):([0-9]\{2\}):([0-9]\{2\})(?:\\.[0-9]+)?" +
+            "(?:([Zz])|([+-])([0-9]\{2\}):([0-9]\{2\}))$",
         $s);
     if ($m.start < 0) {
         return false;
