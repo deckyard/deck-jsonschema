@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # jsonschema - the public types, the error kind and the helpers every other topic uses:
 # JSON Pointer tokens, JSON Schema's type names, and issue construction.
@@ -47,7 +47,8 @@ export def struct Result {
  * @field base {string} the base URI of the schema resource in effect
  * @field schemaPath {string} the keyword location so far
  * @field instancePath {string} the instance location so far
- * @field scope {string} the dynamic scope: resource URIs entered, outermost first, each ended by a newline
+ * @field scope {string} the dynamic scope: resource URIs entered, outermost first, each ended by a
+ *   newline
  * @field depth {int} how many `$ref`s in a row were followed at `refAt`, to stop a cycle
  * @field refAt {string} the instance location `depth` counts at
  * @field fast {bool} whether to stop at the first error
@@ -180,17 +181,11 @@ func childPointer(pointer as string, token as string) {
 /**
  * The type of the node a pointer addresses, or `missing`.
  *
- * `json.typeOf` with a pointer is documented to answer `missing` for one that
- * does not resolve, but Jennifer 0.25.0 throws instead; this asks `has` first.
- *
  * @param v {json.Value} the node to start from
  * @param pointer {string} the JSON Pointer
  * @return {string} `null`, `bool`, `int`, `float`, `string`, `list`, `map` or `missing`
  */
 func kindAt(v as json.Value, pointer as string) {
-    if (not json.has($v, $pointer)) {
-        return "missing";
-    }
     return json.typeOf($v, $pointer);
 }
 
@@ -249,8 +244,8 @@ func fitsInt(f as float) {
 
 /**
  * A number as the nearest float. An integer goes through its JSON digits:
- * from Jennifer 0.28.0 on one outside int64 is exact, and `json.asFloat`
- * refuses it unless a float holds it exactly.
+ * one outside int64 is exact, and `json.asFloat` refuses it unless a float
+ * holds it exactly.
  *
  * @param v {json.Value} the number
  * @return {float} its value, rounded to the nearest float

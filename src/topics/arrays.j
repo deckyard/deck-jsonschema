@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # jsonschema - keywords on arrays: `prefixItems`, `items`, `contains` with its bounds,
 # `minItems`, `maxItems`, `uniqueItems` and `unevaluatedItems`.
@@ -197,7 +197,8 @@ func uniqueItems(node as json.Value, here as Here, inst as json.Value) {
     for (def i in 0..json.length($inst)) {
         def key as string init sameKey(json.get($inst, "/" + convert.toString($i)));
         if (maps.has($first, $key)) {
-            def which as string init convert.toString($first[$key]) + " and " + convert.toString($i);
+            def which as string init convert.toString($first[$key]) + " and " +
+                convert.toString($i);
             return fail($here, "uniqueItems", "items " + $which + " are equal");
         }
         $first[$key] = $i;
@@ -216,7 +217,7 @@ func uniqueItems(node as json.Value, here as Here, inst as json.Value) {
  */
 func sameKey(v as json.Value) {
     match (json.typeOf($v)) {
-        # Every digit, outside int64 too (Jennifer 0.28.0 keeps them).
+        # Every digit, outside int64 too.
         when "int" { return "n" + json.encode($v); }
         when "float" {
             def f as float init json.asFloat($v);

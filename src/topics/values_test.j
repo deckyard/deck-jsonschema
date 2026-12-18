@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # jsonschema - white-box tests for the values topic.
 # Spliced into jsonschema_test.j via include - run with:
@@ -131,8 +131,8 @@ func testHugeNumbersDoNotOverflow() {
     testing.assertFalse(isValid(compile(json.decode('{"minLength": 1e20}')), json.decode('"a"')));
 }
 
-# Integers outside int64 are exact from Jennifer 0.28.0 on (floats before);
-# every keyword that reads a number takes them on both.
+# Integers outside int64 are exact; every keyword that reads a number takes
+# them.
 func testIntegersPastInt64AreRead() {
     def big as string init "18446744073709551617";
     testing.assertTrue(isValid(compile(json.decode('{"multipleOf": 1}')), json.decode($big)));

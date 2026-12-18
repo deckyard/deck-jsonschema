@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # jsonschema - keywords on a single value: `type`, `enum`, `const`, the numeric bounds,
 # the string length and pattern keywords, and `format`.
@@ -10,7 +10,8 @@
 def const ECMA_LINE_END as string init '\n\r\x{2028}\x{2029}';
 
 # ECMA-262 white space and line terminators, as the body of an RE2 class.
-def const ECMA_SPACE as string init '\t\n\v\f\r \x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}';
+def const ECMA_SPACE as string init '\t\n\v\f\r ' +
+    '\x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}';
 
 def const HEX_DIGITS as list of string init [
     "0",
@@ -174,9 +175,9 @@ func compareBound(node as json.Value, here as Here, inst as json.Value, k as str
 }
 
 /**
- * How two integers compare, from their JSON digits. Jennifer 0.28.0 keeps
- * an integer outside int64 exactly (`json.asInt` refuses it), so the digits
- * are the one exact form on every interpreter.
+ * How two integers compare, from their JSON digits. An integer outside int64
+ * is kept exactly (`json.asInt` refuses it), so the digits are its one exact
+ * form.
  *
  * @param a {string} an integer as JSON writes it: optional `-`, no leading zeros
  * @param b {string} another
@@ -329,8 +330,7 @@ func multipleOf(node as json.Value, here as Here, inst as json.Value) {
  */
 func isIntValue(v as json.Value) {
     if (json.typeOf($v) == "int") {
-        # An integer outside int64 is exact from Jennifer 0.28.0 on, and
-        # `asInt` refuses it (a float before).
+        # An integer outside int64 is exact, and `asInt` refuses it.
         try {
             json.asInt($v);
         } catch (e) {
@@ -366,7 +366,7 @@ func intOf(v as json.Value) {
 func decimalOf(v as json.Value) {
     def text as string init "";
     if (json.typeOf($v) == "int") {
-        # Every digit, outside int64 too (Jennifer 0.28.0 keeps them).
+        # Every digit, outside int64 too.
         $text = json.encode($v);
     } else {
         $text = convert.toString(json.asFloat($v));
