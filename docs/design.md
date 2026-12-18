@@ -96,12 +96,11 @@ Not in scope:
 - Deep instances end at the interpreter's call-depth limit (kind
   `"limit"`); documents are bounded first by `json.decode`'s nesting cap.
 - There is no work budget: a large instance against a large schema costs
-  time proportional to both (about 0.4 ms per record of five typed
-  properties).
+  time proportional to both.
 
 ## Testing and validation
 
-- 154 tests. Most coverage is the official JSON-Schema-Test-Suite for draft
+- 155 tests. Most coverage is the official JSON-Schema-Test-Suite for draft
   2020-12, vendored in `testdata/suite` with its commit pinned. Every case
   runs through both `isValid` and `validate`, and a disagreement or a throw
   counts as a failure. The suite's remote documents are registered under
@@ -126,17 +125,14 @@ Not in scope:
   ([Conformance](conformance.md)).
 - `idn-email`, `idn-hostname`, `iri`, `iri-reference` and `uri-template` are
   not checked.
-- Interpretive overhead dominates: validating the meta-schema against three
-  meta-schema documents a hundred times takes about 6 s (an estimate,
-  scaled from earlier measurements). Each call from outside the deck
+- Interpretive overhead dominates the cost of validating. Each call from outside the deck
   rebuilds the `Schema` struct at the module boundary, so new `Schema`
   fields cost on every call.
-- On interpreters where `json.typeOf` throws for a missing pointer instead
-  of returning `"missing"`, the deck reads kinds through its own guard.
 
 ## Dependencies on the interpreter
 
-- Floor `>=0.28.0` (the calls 0.29.0 removes are replaced by their 0.28.0 forms): the tests use `strings.replicate`, new in 0.27.0. No
+- Floor `>=0.29.0`, for the declared return types of the exported
+  functions (`func f(...) as T`); otherwise the deck runs on 0.27.0 too. No
   capabilities; not declared for `jennifer-tiny`, though the exported API
   gives the same results there.
 - The bundled `uri` module for reference resolution, `json` pointer
