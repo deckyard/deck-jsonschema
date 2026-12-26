@@ -133,6 +133,22 @@ func testHugeNumbersDoNotOverflow() {
 
 # Integers outside int64 are exact; every keyword that reads a number takes
 # them.
+func testIntegersPastTheFloatRangeAreCompared() {
+    def huge as string init "1" + strings.replicate("0", 400);
+    for (def c in [
+        ['{"maximum": 5.5}', $huge, "no"],
+        ['{"minimum": 5.5}', $huge, "yes"],
+        ['{"minimum": 5.5}', "-" + $huge, "no"],
+        ['{"minimum": ' + $huge + '}', "1", "no"],
+        ['{"exclusiveMaximum": ' + $huge + '}', "1.5", "yes"],
+        ['{"maxLength": ' + $huge + '}', '"a"', "yes"],
+        ['{"multipleOf": 0.5}', $huge, "yes"]
+    ]) {
+        def s as Schema init compile(json.decode($c[0]));
+        testing.assertEqual(isValid($s, json.decode($c[1])), $c[2] == "yes");
+    }
+}
+
 func testIntegersPastInt64AreRead() {
     def big as string init "18446744073709551617";
     testing.assertTrue(isValid(compile(json.decode('{"multipleOf": 1}')), json.decode($big)));

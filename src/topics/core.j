@@ -87,6 +87,9 @@ def struct Outcome {
     hits as map of string to bool
 };
 
+# The largest finite float.
+def const MAX_FLOAT as float init 1.7976931348623157e308;
+
 # The passing outcome with no annotations, built once.
 def const PASSED as Outcome init Outcome{valid: true, errors: [], props: {}, items: 0, hits: {}};
 
@@ -245,16 +248,27 @@ func fitsInt(f as float) {
 /**
  * A number as the nearest float. An integer goes through its JSON digits:
  * one outside int64 is exact, and `json.asFloat` refuses it unless a float
- * holds it exactly.
+ * holds it exactly. One past the float range becomes the largest float.
  *
  * @param v {json.Value} the number
  * @return {float} its value, rounded to the nearest float
  */
 func floatOf(v as json.Value) {
-    if (json.typeOf($v) == "int") {
-        return convert.toFloat(json.encode($v));
+    if (json.typeOf($v) != "int") {
+        return json.asFloat($v);
     }
-    return json.asFloat($v);
+    def text as string init json.encode($v);
+    try {
+        return convert.toFloat($text);
+    } catch (e) {
+        if ($e.kind != "convert") {
+            throw $e;
+        }
+    }
+    if (strings.startsWith($text, "-")) {
+        return -MAX_FLOAT;
+    }
+    return MAX_FLOAT;
 }
 
 /**

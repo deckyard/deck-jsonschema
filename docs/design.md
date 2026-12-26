@@ -1,6 +1,3 @@
-<!-- SPDX-License-Identifier: LGPL-3.0-only -->
-<!-- SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev> -->
-
 # Design
 
 ## Scope
@@ -100,7 +97,7 @@ Not in scope:
 
 ## Testing and validation
 
-- 155 tests. Most coverage is the official JSON-Schema-Test-Suite for draft
+- Most coverage is the official JSON-Schema-Test-Suite for draft
   2020-12, vendored in `testdata/suite` with its commit pinned. Every case
   runs through both `isValid` and `validate`, and a disagreement or a throw
   counts as a failure. The suite's remote documents are registered under

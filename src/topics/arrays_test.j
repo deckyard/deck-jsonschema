@@ -92,6 +92,12 @@ func testUniqueItemsKeysIntegersExactly() {
     def s as Schema init compile(json.decode('{"uniqueItems": true}'));
     testing.assertTrue(isValid($s, json.decode("[9007199254740993, 9007199254740992.0]")));
     testing.assertFalse(isValid($s, json.decode("[1e2, 100]")));
+    testing.assertFalse(isValid($s, json.decode("[1e19, 10000000000000000000]")));
+    testing.assertFalse(isValid($s, json.decode("[-1e20, -100000000000000000000]")));
+    testing.assertTrue(isValid($s, json.decode("[1e19, 1e20, 10000000000000000001]")));
+    # the float nearest 1e23 is this integer, not 10^23
+    testing.assertEqual(sameKey(json.decode("1e23")), "n99999999999999991611392");
+    testing.assertEqual(sameKey(json.decode("-1e300"))[..8], "n-100000");
     testing.assertTrue(isValid($s, json.decode("[0.1, 0.30000000000000004, 0.3]")));
     def big as list of string init [];
     for (def i in 0..5000) {

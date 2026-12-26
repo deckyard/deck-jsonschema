@@ -208,7 +208,7 @@ func uniqueItems(node as json.Value, here as Here, inst as json.Value) {
 
 /**
  * A text that is the same for two values exactly when JSON Schema calls
- * them equal: an integer, and a whole float that fits an int, by its digits;
+ * them equal: an integer and a whole float by their digits;
  * any other float by its shortest round-trip text; objects with their keys
  * sorted. Each kind starts with its own character, so no two kinds collide.
  *
@@ -223,6 +223,9 @@ func sameKey(v as json.Value) {
             def f as float init json.asFloat($v);
             if (fitsInt($f)) {
                 return "n" + convert.toString(math.trunc($f));
+            }
+            if (isWhole($f)) {
+                return "n" + wholeDigits($f);
             }
             return "n" + convert.toString($f);
         }
@@ -242,6 +245,24 @@ func sameKey(v as json.Value) {
         }
         else { return json.encode($v); }
     }
+}
+
+/**
+ * Every digit of a whole float outside the int range, as JSON writes the
+ * equal integer.
+ *
+ * @param f {float} a whole number of 2^63 or more, or below -2^63
+ * @return {string} its digits
+ */
+func wholeDigits(f as float) {
+    # Such a float is a multiple of 2^11, so each division is exact.
+    def part as float init $f;
+    def power as int init 0;
+    while (not fitsInt($part)) {
+        $part = $part / 2048.0;
+        $power = $power + 11;
+    }
+    return convert.toString(decimal.mul(math.trunc($part), decimal.pow(2, $power)));
 }
 
 /**
