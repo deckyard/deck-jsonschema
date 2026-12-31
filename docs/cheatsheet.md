@@ -18,9 +18,11 @@ import "@deckyard/jsonschema/" as jsonschema;
 | `register(reg, uri, schema)` | `Registry` | `reg` with `schema` added under the absolute URI `uri` |
 
 `compile` and `compileWith` throw an `Error` of kind `jsonschema` when the
-schema is not an object or a boolean, when a meta-schema it reaches requires an
-unknown vocabulary, or when the format-assertion vocabulary asserts a format
-the deck does not check. `register` throws when `uri` is relative.
+schema is not an object or a boolean, when a `$id` has a fragment, when two
+different schemas claim one URI or anchor, when a meta-schema it reaches
+requires an unknown vocabulary, or when the format-assertion vocabulary asserts
+a format the deck does not check. `register` throws when `uri` is relative, and
+for the same `$id` and identifier faults.
 
 ## Validating
 
@@ -32,7 +34,7 @@ the deck does not check. `register` throws when `uri` is relative.
 
 Both checks throw an `Error` of kind `jsonschema` when evaluation reaches a part
 of the schema it cannot use: a `$ref` that resolves to nothing, a reference
-cycle, a keyword with a value of the wrong type, or a `pattern` RE2 cannot
+cycle, a keyword with a value of the wrong type, an unknown `type` name, or a `pattern` RE2 cannot
 compile. An instance nested so deeply that evaluation reaches Jennifer's
 call-depth limit throws that limit's `Error`, kind `"limit"`, unchanged.
 

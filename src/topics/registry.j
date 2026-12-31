@@ -197,7 +197,9 @@ export func registry() as Registry {
  * @param uri {string} the absolute URI the document is known by
  * @param schema {json.Value} the document
  * @return {Registry} the registry with the document added
- * @throws {Error} kind `jsonschema` if `uri` is not absolute
+ * @throws {Error} kind `jsonschema` if `uri` is not absolute, a `$id` in the document has a
+ *   fragment, or a URI or anchor is already taken by a different schema, the embedded
+ *   meta-schemas included
  * @example $reg = jsonschema.register($reg, "https://example.com/address.json", $doc);
  */
 export func register(reg as Registry, uri as string, schema as json.Value) as Registry {
@@ -213,7 +215,8 @@ export func register(reg as Registry, uri as string, schema as json.Value) as Re
  *
  * @param schema {json.Value} a draft 2020-12 schema
  * @return {Schema} the compiled schema
- * @throws {Error} kind `jsonschema` if the schema is not an object or a boolean, its
+ * @throws {Error} kind `jsonschema` if the schema is not an object or a boolean, a `$id` in
+ *   it has a fragment, two different schemas in it share a `$id` or an anchor, its
  *   meta-schema requires a vocabulary this deck does not know, or it asserts a format
  *   through the format-assertion vocabulary that this deck cannot check
  * @example def s as jsonschema.Schema init jsonschema.compile(json.decode('{"type": "string"}'));
@@ -228,7 +231,8 @@ export func compile(schema as json.Value) as Schema {
  * @param schema {json.Value} a draft 2020-12 schema
  * @param reg {Registry} documents registered with `register`
  * @return {Schema} the compiled schema
- * @throws {Error} kind `jsonschema` as `compile` does
+ * @throws {Error} kind `jsonschema` as `compile` does, also when a URI in the schema belongs to
+ *   a different document in the registry
  */
 export func compileWith(schema as json.Value, reg as Registry) as Schema {
     def t as string init json.typeOf($schema);
@@ -296,7 +300,7 @@ func prepare(s as Schema) {
             continue;
         }
         if (not $v.root and kindAt($v.node, "/$id") == "string") {
-            $v.base = stripFragment(uri.resolve($v.base, json.asString($v.node, "/$id")));
+            $v.base = ownUri($v.base, json.asString($v.node, "/$id"));
             $v.root = true;
             $walked[$v.base] = true;
         }
@@ -496,12 +500,59 @@ export func assertFormats(s as Schema, on as bool) as Schema {
  * @param schema {json.Value} the document
  * @param fallback {string} the base when it has no `$id`
  * @return {string} the base URI, without a fragment
+ * @throws {Error} kind `jsonschema` when the `$id` has a fragment
  */
 func rootBase(schema as json.Value, fallback as string) {
     if (kindAt($schema, "/$id") == "string") {
-        return stripFragment(uri.resolve($fallback, json.asString($schema, "/$id")));
+        return ownUri($fallback, json.asString($schema, "/$id"));
     }
     return $fallback;
+}
+
+/**
+ * The URI a `$id` gives its schema.
+ *
+ * @param base {string} the base URI in effect
+ * @param id {string} the `$id`; an empty fragment is dropped
+ * @return {string} the URI, without a fragment
+ * @throws {Error} kind `jsonschema` when the `$id` has a fragment, which would name the
+ *   resource around it, not this schema
+ */
+func ownUri(base as string, id as string) {
+    if (fragmentOf($id) != "") {
+        throw Error{kind: ERROR_KIND, message: "$id must not have a fragment, use $anchor: " + $id};
+    }
+    return stripFragment(uri.resolve($base, $id));
+}
+
+/**
+ * Refuse an identifier that two different schemas claim.
+ *
+ * @param uri {string} the URI, with a `#name` for an anchor
+ * @throws {Error} kind `jsonschema`, always
+ */
+func refuseTaken(uri as string) {
+    throw Error{kind: ERROR_KIND, message: $uri + " already identifies a different schema"};
+}
+
+/**
+ * Whether a schema claims the URI of an embedded meta-schema without being it.
+ *
+ * @param uri {string} the URI claimed
+ * @param node {json.Value} the schema
+ * @return {bool} whether it differs from the embedded document of that URI
+ */
+func fakesMeta(uri as string, node as json.Value) {
+    if (not strings.contains($uri, META_HOST)) {
+        return false;
+    }
+    for (def text in metaDocuments()) {
+        def doc as json.Value init json.decode($text);
+        if (rootBase($doc, DEFAULT_BASE) == $uri) {
+            return $doc != $node;
+        }
+    }
+    return false;
 }
 
 /**
@@ -514,6 +565,8 @@ func rootBase(schema as json.Value, fallback as string) {
  * @param schema {json.Value} the document
  * @param base {string} the URI the document is known by
  * @return {Registry} the registry with the document indexed
+ * @throws {Error} kind `jsonschema` for a `$id` with a fragment, or a URI or anchor
+ *   already taken by a different schema
  */
 func indexDocument(reg as Registry, schema as json.Value, base as string) {
     def resources as map of string to json.Value init $reg.resources;
@@ -521,8 +574,13 @@ func indexDocument(reg as Registry, schema as json.Value, base as string) {
     def dynamic as map of string to bool init $reg.dynamic;
     def wantsMeta as bool init false;
     def root as string init rootBase($schema, $base);
-    $resources[$base] = $schema;
-    $resources[$root] = $schema;
+    for (def own in [$base, $root]) {
+        if (maps.has($resources, $own) and $resources[$own] != $schema or
+            fakesMeta($own, $schema)) {
+            refuseTaken($own);
+        }
+        $resources[$own] = $schema;
+    }
 
     def queue as list of Found init [Found{node: $schema, resource: $base, pointer: ""}];
     def at as int init 0;
@@ -533,21 +591,31 @@ func indexDocument(reg as Registry, schema as json.Value, base as string) {
             continue;
         }
         if (kindAt($f.node, "/$id") == "string") {
-            def id as string init stripFragment(uri.resolve(
-                $f.resource,
-                json.asString($f.node, "/$id")));
-            $resources[$id] = $f.node;
+            def id as string init ownUri($f.resource, json.asString($f.node, "/$id"));
+            # The document itself is indexed above.
+            if ($at > 1) {
+                if (maps.has($resources, $id) and $resources[$id] != $f.node or
+                    fakesMeta($id, $f.node)) {
+                    refuseTaken($id);
+                }
+                $resources[$id] = $f.node;
+            }
             $f.resource = $id;
             $f.pointer = "";
         }
-        if (kindAt($f.node, "/$anchor") == "string") {
-            def name as string init $f.resource + "#" + json.asString($f.node, "/$anchor");
-            $anchors[$name] = $f.resource + "#" + $f.pointer;
-        }
-        if (kindAt($f.node, "/$dynamicAnchor") == "string") {
-            def name as string init $f.resource + "#" + json.asString($f.node, "/$dynamicAnchor");
-            $anchors[$name] = $f.resource + "#" + $f.pointer;
-            $dynamic[$name] = true;
+        for (def k in ["$anchor", "$dynamicAnchor"]) {
+            if (kindAt($f.node, "/" + $k) != "string") {
+                continue;
+            }
+            def name as string init $f.resource + "#" + json.asString($f.node, "/" + $k);
+            def place as string init $f.resource + "#" + $f.pointer;
+            if (maps.has($anchors, $name) and $anchors[$name] != $place) {
+                refuseTaken($name);
+            }
+            $anchors[$name] = $place;
+            if ($k == "$dynamicAnchor") {
+                $dynamic[$name] = true;
+            }
         }
         if (refersToMeta($f.node)) {
             $wantsMeta = true;
@@ -707,7 +775,7 @@ func walkPointer(node as json.Value, base as string, pointer as string, location
     for (def i in 1..len($tokens)) {
         $here = json.get($here, "/" + $tokens[$i]);
         if (kindAt($here, "/$id") == "string") {
-            $at = stripFragment(uri.resolve($at, json.asString($here, "/$id")));
+            $at = ownUri($at, json.asString($here, "/$id"));
         }
     }
     return Target{node: $here, base: $at, location: $location};

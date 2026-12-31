@@ -238,3 +238,62 @@ func testCompileResolvesAhead() {
         $meta.targets,
         "https://json-schema.org/draft/2020-12/meta/core #meta"));
 }
+
+func compileText(text as string) {
+    return compile(json.decode($text));
+}
+
+func testAnIdWithAFragmentIsRefused() {
+    for (def id in ["#p", "#/properties/p", "https://example.test/s#p"]) {
+        def text as string init '{"properties": {"p": {"$id": ' + json.encode($id) +
+            ', "type": "string"}, "q": {"$ref": "#"}}}';
+        testing.assertThrowsArgs("compileText", [$text], ERROR_KIND);
+    }
+    testing.assertThrowsArgs("compileText", ['{"$id": "https://example.test/s#p"}'], ERROR_KIND);
+    # An empty fragment names the same resource.
+    testing.assertEqual(
+        compileText('{"$id": "https://example.test/s#"}').base,
+        "https://example.test/s");
+}
+
+func testAnIdWithAFragmentIsRefusedWhereARefFindsIt() {
+    def s as Schema init compileText('{"$ref": "#/x-parts/a", "x-parts": {"a": {"allOf": [' +
+        '{"$id": "#b"}]}}}');
+    testing.assertThrowsArgs("validate", [$s, json.decode("1")], ERROR_KIND);
+}
+
+func testAnIdentifierBelongsToOneSchema() {
+    for (def text in [
+        '{"properties": {"p": {"$id": ""}}}',
+        '{"$id": "https://example.test/s", "not": {"$id": "s", "type": "null"}}',
+        '{"$defs": {"a": {"$id": "x", "type": "null"}, "b": {"$id": "x"}}}',
+        '{"$defs": {"a": {"$anchor": "x", "type": "null"}, "b": {"$anchor": "x"}}}',
+        '{"$defs": {"a": {"$anchor": "x"}, "b": {"$dynamicAnchor": "x"}}}',
+        '{"$id": "https://json-schema.org/draft/2020-12/schema", "type": "null"}'
+    ]) {
+        testing.assertThrowsArgs("compileText", [$text], ERROR_KIND);
+    }
+    # The same name in two resources, both anchors on one schema, and one
+    # schema bundled twice are fine.
+    compileText('{"$defs": {"a": {"$id": "a", "$anchor": "x"}, "b": {"$anchor": "x"}}}');
+    compileText('{"$anchor": "x", "$dynamicAnchor": "x"}');
+    compileText('{"$defs": {"a": {"$id": "x", "$anchor": "y"}, "b": {"$id": "x", "$anchor": "y"}}}');
+}
+
+func testARegisteredUriIsNotReplaced() {
+    def uri as string init "https://example.test/r";
+    def reg as Registry init register(registry(), $uri, json.decode('{"type": "null"}'));
+    testing.assertThrowsArgs("register", [$reg, $uri, json.decode("true")], ERROR_KIND);
+    testing.assertThrowsArgs(
+        "compileWith",
+        [json.decode('{"$id": "https://example.test/r"}'), $reg],
+        ERROR_KIND);
+    testing.assertEqual(register($reg, $uri, json.decode('{"type": "null"}')), $reg);
+    for (def text in metaDocuments()) {
+        def doc as json.Value init json.decode($text);
+        def id as string init json.asString($doc, "/$id");
+        testing.assertThrowsArgs("register", [registry(), $id, json.decode("false")], ERROR_KIND);
+        def own as Registry init register(registry(), $id, $doc);
+        testing.assertTrue(maps.has($own.resources, $id));
+    }
+}

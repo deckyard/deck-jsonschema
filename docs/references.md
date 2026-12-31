@@ -20,6 +20,10 @@
 inside it resolve against that base. A schema with no absolute `$id` gets
 `DEFAULT_BASE`, `jsonschema:/root.json`.
 
+A `$id` with a fragment (`"$id": "#pos"`, how older drafts wrote an anchor)
+throws an `Error` of kind `jsonschema`; use `$anchor`. So do two different
+schemas with the same `$id`, or with the same anchor in one resource.
+
 ## Other documents
 
 Nothing is fetched. A reference to another document resolves only if that
@@ -33,7 +37,9 @@ def s as jsonschema.Schema init jsonschema.compileWith(json.decode(fs.readString
 
 `register` indexes the document at once, including every `$id` inside it. A
 document with its own `$id` is reachable under both `uri` and that `$id`;
-relative references inside it resolve against the `$id`. Build the registry
+relative references inside it resolve against the `$id`. A URI belongs to one
+document: registering or compiling a different one under it throws kind
+`jsonschema`, while an equal one changes nothing. Build the registry
 once and compile any number of schemas against it.
 
 A reference that resolves to nothing throws an `Error` of kind `jsonschema`
@@ -52,7 +58,8 @@ jsonschema.isValid($meta, json.decode('{"type": 3}'));    # false
 ```
 
 They are indexed only when a `$ref` or `$dynamicRef` in the schema or the
-registry contains `json-schema.org/draft/2020-12/`.
+registry contains `json-schema.org/draft/2020-12/`. No other document can be
+registered under their URIs.
 
 ## `$dynamicRef`
 
