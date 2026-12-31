@@ -49,8 +49,10 @@ export def struct Result {
  * @field instancePath {string} the instance location so far
  * @field scope {string} the dynamic scope: resource URIs entered, outermost first, each ended by a
  *   newline
- * @field depth {int} how many `$ref`s in a row were followed at `refAt`, to stop a cycle
- * @field refAt {string} the instance location `depth` counts at
+ * @field resources {int} how many different resources `scope` holds
+ * @field refs {string} the references followed at `refAt` to get here, each ended by a newline, to
+ *   stop a cycle
+ * @field refAt {string} the instance location `refs` belongs to
  * @field fast {bool} whether to stop at the first error
  * @field validation {bool} whether the validation vocabulary is in force in this resource
  * @field strict {bool} whether the format-assertion vocabulary is in force in this resource
@@ -60,7 +62,8 @@ def struct Here {
     schemaPath as string,
     instancePath as string,
     scope as string,
-    depth as int,
+    resources as int,
+    refs as string,
     refAt as string,
     fast as bool,
     validation as bool,

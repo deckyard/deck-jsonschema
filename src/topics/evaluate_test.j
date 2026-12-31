@@ -181,3 +181,33 @@ func testOneOfNamesTheMatches() {
         validate($s, json.decode("1")).errors[0].message,
         "matches oneOf schemas 0 and 1, not one");
 }
+
+func testARefCycleThroughApplicatorsIsASchemaError() {
+    for (def text in [
+        '{"anyOf":[{"allOf":[{"oneOf":[{"not":{"not":{"$ref":"#"}}}]}]}]}',
+        '{"if": {"$ref": "#/$defs/a"}, "$defs": {"a": {"allOf": [{"$dynamicRef": "#"}]}}}',
+        '{"$ref": "#/$defs/a", "$defs": {"a": {"$ref": "b"}, "b": {"$id": "b", "$ref": "root.json"}}}'
+    ]) {
+        def s as Schema init compile(json.decode($text));
+        testing.assertThrowsArgs("validate", [$s, json.decode("1")], ERROR_KIND);
+        testing.assertThrowsArgs("isValid", [$s, json.decode("1")], ERROR_KIND);
+    }
+}
+
+func testALongChainOfRefsIsNotACycle() {
+    def defs as list of string init [];
+    for (def i in 0..250) {
+        $defs[] = '"d' + convert.toString($i) + '": {"$ref": "#/$defs/d' +
+            convert.toString($i + 1) + '"}';
+    }
+    def s as Schema init compile(json.decode('{"$ref": "#/$defs/d0", "$defs": {' +
+        strings.join($defs, ", ") + ', "d250": {"type": "null"}}}'));
+    testing.assertTrue(isValid($s, json.decode("null")));
+    testing.assertFalse(isValid($s, json.decode("1")));
+}
+
+func testOneTargetTwiceAtALocationIsNotACycle() {
+    def s as Schema init compile(json.decode('{"allOf": [{"$ref": "#/$defs/a"}, ' +
+        '{"allOf": [{"$ref": "#/$defs/a"}]}], "$defs": {"a": {"type": "null"}}}'));
+    testing.assertTrue(isValid($s, json.decode("null")));
+}

@@ -13,6 +13,46 @@ def const ECMA_LINE_END as string init '\n\r\x{2028}\x{2029}';
 def const ECMA_SPACE as string init '\t\n\v\f\r ' +
     '\x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}';
 
+# The names `type` takes.
+def const TYPE_NAMES as list of string init [
+    "null",
+    "boolean",
+    "object",
+    "array",
+    "number",
+    "string",
+    "integer"
+];
+
+# The characters of `ECMA_SPACE`, as code points.
+def const ECMA_SPACE_POINTS as list of int init [
+    9,
+    10,
+    11,
+    12,
+    13,
+    32,
+    160,
+    5760,
+    8192,
+    8193,
+    8194,
+    8195,
+    8196,
+    8197,
+    8198,
+    8199,
+    8200,
+    8201,
+    8202,
+    8232,
+    8233,
+    8239,
+    8287,
+    12288,
+    65279
+];
+
 def const HEX_DIGITS as list of string init [
     "0",
     "1",
@@ -67,6 +107,7 @@ func valueKeyword(s as Schema, node as json.Value, here as Here, inst as json.Va
  * @param here {Here} its position
  * @param inst {json.Value} the value
  * @return {Outcome} the outcome
+ * @throws {Error} kind `jsonschema` for a name that is not a JSON Schema type
  */
 func typeKeyword(node as json.Value, here as Here, inst as json.Value) {
     def wanted as list of string init [];
@@ -82,6 +123,11 @@ func typeKeyword(node as json.Value, here as Here, inst as json.Value) {
             }
         }
         else { badSchema($here, "type must be a string or an array of strings"); }
+    }
+    for (def w in $wanted) {
+        if (not lists.contains(TYPE_NAMES, $w)) {
+            badSchema($here, "type " + quoted($w) + " is unknown");
+        }
     }
     def actual as string init typeName($inst);
     for (def w in $wanted) {
@@ -260,12 +306,14 @@ func numberKeyword(node as json.Value, here as Here, inst as json.Value, k as st
  *
  * @field coefficient {int} the significant digits, trailing zeros removed; -1 when they do not fit
  * @field exponent {int} the power of ten
- * @field digits {int} how many digits `coefficient` has
+ * @field digits {int} how many significant digits there are
+ * @field text {string} those digits
  */
 def struct Decimal {
     coefficient as int,
     exponent as int,
-    digits as int
+    digits as int,
+    text as string
 };
 
 /**
@@ -361,7 +409,7 @@ func intOf(v as json.Value) {
  * A number's shortest decimal text as a `Decimal`.
  *
  * @param v {json.Value} the number
- * @return {Decimal} its digits and exponent, its sign dropped
+ * @return {Decimal} its digits and exponent, its sign dropped; no trailing zero digits
  */
 func decimalOf(v as json.Value) {
     def text as string init "";
@@ -399,15 +447,21 @@ func decimalOf(v as json.Value) {
         $exponent = $exponent + 1;
     }
     if ($to2 == $from) {
-        return Decimal{coefficient: 0, exponent: 0, digits: 0};
+        return Decimal{coefficient: 0, exponent: 0, digits: 0, text: ""};
     }
     if ($to2 - $from > 18) {
-        return Decimal{coefficient: -1, exponent: $exponent, digits: $to2 - $from};
+        return Decimal{
+            coefficient: -1,
+            exponent: $exponent,
+            digits: $to2 - $from,
+            text: $text[$from..$to2]
+        };
     }
     return Decimal{
         coefficient: convert.toInt($text[$from..$to2]),
         exponent: $exponent,
-        digits: $to2 - $from
+        digits: $to2 - $from,
+        text: $text[$from..$to2]
     };
 }
 
@@ -416,42 +470,35 @@ func decimalOf(v as json.Value) {
  *
  * @param a {Decimal} the value
  * @param b {Decimal} the divisor, not zero
- * @return {int} 1 when it is, 0 when it is not, -1 when the digits do not fit an int
+ * @return {int} 1 when it is, 0 when it is not, -1 when the divisor has 18 digits or more
  */
 func decimalMultiple(a as Decimal, b as Decimal) {
     if ($a.coefficient == 0) {
         return 1;
     }
-    if ($a.coefficient < 0 or $b.coefficient < 0 or $b.digits > 17) {
-        return -1;
-    }
-    if ($a.exponent >= $b.exponent) {
-        # a.c * 10^k mod b.c, one power of ten at a time: r * 10 stays
-        # below 10^18 because b.c has at most 17 digits.
-        def r as int init $a.coefficient % $b.coefficient;
-        def k as int init $a.exponent - $b.exponent;
-        while ($k > 0 and $r != 0) {
-            $r = ($r * 10) % $b.coefficient;
-            $k = $k - 1;
-        }
-        if ($r == 0) {
-            return 1;
-        }
+    # A power of ten would have to divide a.c, which has no trailing zero.
+    if ($a.exponent < $b.exponent) {
         return 0;
     }
-    # b.c * 10^k must divide a.c; it is larger than a.c once it has more digits.
-    def k as int init $b.exponent - $a.exponent;
-    if ($b.digits + $k > $a.digits) {
-        return 0;
-    }
-    if ($b.digits + $k > 18) {
+    if ($b.digits > 17) {
         return -1;
     }
-    def divisor as int init $b.coefficient;
-    for (def i in 0..$k) {
-        $divisor = $divisor * 10;
+    # a.c * 10^k mod b.c, one power of ten at a time: r * 10 stays
+    # below 10^18 because b.c has at most 17 digits.
+    def r as int init 0;
+    if ($a.coefficient > 0) {
+        $r = $a.coefficient % $b.coefficient;
+    } else {
+        for (def digit in encoding.encode("utf-8", $a.text)) {
+            $r = ($r * 10 + $digit - 48) % $b.coefficient;
+        }
     }
-    if ($a.coefficient % $divisor == 0) {
+    def k as int init $a.exponent - $b.exponent;
+    while ($k > 0 and $r != 0) {
+        $r = ($r * 10) % $b.coefficient;
+        $k = $k - 1;
+    }
+    if ($r == 0) {
         return 1;
     }
     return 0;
@@ -559,8 +606,8 @@ func patternMatches(s as Schema, here as Here, pattern as string, text as string
  * neither the `\cX` control escape nor `\uXXXX` (a surrogate pair of them is
  * one code point) nor `\u{...}`.
  *
- * `\S` inside a class keeps RE2's ASCII meaning: RE2 cannot put a negated
- * class inside another.
+ * RE2 cannot put a negated class inside another, so a class holding `\S` is
+ * rewritten whole (see `classWithNonSpace`).
  *
  * @param pattern {string} an ECMA-262 pattern
  * @return {string} the pattern for RE2
@@ -572,6 +619,10 @@ func ecmaPattern(pattern as string) {
     def chars as list of string init strings.chars($pattern);
     def out as list of string init [];
     def inClass as bool init false;
+    # Where the current class starts in `out`, and whether it holds `\S`.
+    def opened as int init 0;
+    def negated as bool init false;
+    def nonSpace as bool init false;
     def i as int init 0;
     while ($i < len($chars)) {
         def c as string init $chars[$i];
@@ -579,16 +630,29 @@ func ecmaPattern(pattern as string) {
         if ($c == "\\" and $i < len($chars)) {
             def next as string init $chars[$i];
             $i = $i + 1;
+            if ($inClass and $next == "S") {
+                $nonSpace = true;
+                continue;
+            }
             def code as string init escapeCode($next, $chars, $i);
             $out[] = ecmaEscape($next, $code, $inClass);
             $i = $i + len($code);
             continue;
         }
-        if ($c == "[") {
+        if ($c == "[" and not $inClass) {
             $inClass = true;
+            $opened = len($out);
+            $negated = $i < len($chars) and $chars[$i] == "^";
+            $nonSpace = false;
         }
-        if ($c == "]") {
+        if ($c == "]" and $inClass) {
             $inClass = false;
+            if ($nonSpace) {
+                def members as string init strings.join($out[$opened + 1..len($out)], "");
+                $out = $out[..$opened];
+                $out[] = classWithNonSpace($members, $negated);
+                continue;
+            }
         }
         if ($c == "." and not $inClass) {
             $out[] = "[^" + ECMA_LINE_END + "]";
@@ -597,6 +661,53 @@ func ecmaPattern(pattern as string) {
         $out[] = $c;
     }
     return strings.join($out, "");
+}
+
+/**
+ * A character class holding `\S`, for RE2.
+ *
+ * `[\Sab]` becomes "not white space, or one of `ab`". `[^\Sab]` is the white
+ * space that is not one of `ab`, so its characters are listed.
+ *
+ * @param members {string} the class body, translated, without its brackets and every `\S`
+ * @param negated {bool} whether it is a `[^...]` class, `members` then starting with the `^`
+ * @return {string} the pattern for one character
+ */
+func classWithNonSpace(members as string, negated as bool) {
+    def rest as string init $members;
+    if ($negated) {
+        $rest = $members[1..len($members)];
+    }
+    if (strings.startsWith($rest, "^")) {
+        $rest = "\\" + $rest;
+    }
+    if (not $negated) {
+        if ($rest == "") {
+            return "[^" + ECMA_SPACE + "]";
+        }
+        return "(?:[^" + ECMA_SPACE + "]|[" + $rest + "])";
+    }
+    if ($rest == "") {
+        return "[" + ECMA_SPACE + "]";
+    }
+    def out as list of string init [];
+    try {
+        for (def point in ECMA_SPACE_POINTS) {
+            if (not regex.matches("[" + $rest + "]", convert.fromCodepoint($point))) {
+                $out[] = "\\x" + '{' + io.sprintf("%d|base=16", $point) + '}';
+            }
+        }
+    } catch (e) {
+        if ($e.kind == "limit") {
+            throw $e;
+        }
+        # A class that does not compile: left for the caller to report.
+        return "[^" + $rest + "]";
+    }
+    if (len($out) == 0) {
+        return '[^\x00-\x{10FFFF}]';
+    }
+    return "[" + strings.join($out, "") + "]";
 }
 
 /**
@@ -675,7 +786,7 @@ func ecmaEscape(letter as string, code as string, inClass as bool) {
         }
         return "[" + ECMA_SPACE + "]";
     }
-    if ($letter == "S" and not $inClass) {
+    if ($letter == "S") {
         return "[^" + ECMA_SPACE + "]";
     }
     if ($letter == "c" and $code != "") {
@@ -711,13 +822,14 @@ func ecmaEscape(letter as string, code as string, inClass as bool) {
  * @param here {Here} its position
  * @param inst {json.Value} the value
  * @return {Outcome} a pass, unless formats are asserted and the value is not one
- * @throws {Error} kind `jsonschema` for a format in `UNCHECKED_FORMATS` under the vocabulary
+ * @throws {Error} kind `jsonschema` for a value that is not a string, or a format in
+ *   `UNCHECKED_FORMATS` under the vocabulary
  */
 func formatKeyword(s as Schema, node as json.Value, here as Here, inst as json.Value) {
-    if (not $here.strict and not $s.formats) {
-        return pass();
-    }
     if (kindAt($node, "/format") != "string") {
+        badSchema($here, "format must be a string");
+    }
+    if (not $here.strict and not $s.formats) {
         return pass();
     }
     def name as string init json.asString($node, "/format");

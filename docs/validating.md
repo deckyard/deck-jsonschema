@@ -87,8 +87,9 @@ digits against a value beyond 2^63 falls back to the float quotient, within
 
 `pattern` and `patternProperties` use Jennifer's `regex`, which is RE2, not
 ECMA-262. `\s`, `\S`, `.`, `\cX`, `\uXXXX` and `\u{...}` are translated to
-mean what ECMA-262 means, a surrogate pair `\uD83D\uDE00` as one code point;
-`\S` inside a class keeps RE2's ASCII meaning. Lookaround and
+mean what ECMA-262 means, inside a class too (`[^\S\r\n]` is white space other
+than a line break), a surrogate pair `\uD83D\uDE00` as one code point.
+Lookaround and
 backreferences have no RE2 equivalent: a schema that uses them throws an
 `Error` of kind `jsonschema` when evaluation reaches the pattern, rather than
 silently matching nothing. RE2 runs in linear time, so no pattern can make
@@ -96,9 +97,9 @@ matching hang.
 
 ## Limits
 
-- Following more than 200 references in a row without moving into the
-  instance is a reference cycle, and throws kind `jsonschema`. A recursive
-  schema walking a deep instance moves on every level and is not limited.
+- A reference that leads back to itself without moving into the instance is a
+  cycle, and throws kind `jsonschema`. A recursive schema walking a deep
+  instance moves on every level and is not limited.
 - A deeply nested instance under a recursive schema reaches Jennifer's
   call-depth limit; `validate` and `isValid` then pass its `Error` on
   unchanged, kind `"limit"`, the generic kind of a reached cap. With

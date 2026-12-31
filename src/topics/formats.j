@@ -47,6 +47,9 @@ def const DURATION_DATE as string init "(?:[0-9]+D|[0-9]+M(?:[0-9]+D)?|" +
 # The characters RFC 3986 allows in a URI, outside percent-encoding.
 def const URI_CHARS as string init "[A-Za-z0-9._~:/?#@!$&'()*+,;=%\\[\\]-]*";
 
+# The RFC 3986 `IPvFuture` form of an IP literal host, without its brackets.
+def const IP_FUTURE as string init "^[Vv][0-9A-Fa-f]+\\.[A-Za-z0-9._~!$&'()*+,;=:-]+$";
+
 # An unquoted local part of an email address: RFC 5321 dot-atom text.
 def const EMAIL_ATOM as string init "[A-Za-z0-9!#$%&'*+/=?^_`\{|\}~-]+";
 
@@ -359,8 +362,9 @@ func ipv6Groups(part as string) {
  * RFC 3986 URI, or with `absolute` false a URI reference, which may be
  * relative.
  *
- * Checks the scheme, the characters used, every percent-encoding, and that
- * square brackets appear only around an IP literal host.
+ * Checks the scheme, the characters used, every percent-encoding, that there
+ * is at most one `#`, and that square brackets appear only around an IP
+ * literal host.
  *
  * @param s {string} the text
  * @param absolute {bool} whether a scheme is required
@@ -371,6 +375,9 @@ func isUri(s as string, absolute as bool) {
         return false;
     }
     if (regex.matches("%(?:[^0-9A-Fa-f]|[0-9A-Fa-f][^0-9A-Fa-f]|[0-9A-Fa-f]?$)", $s)) {
+        return false;
+    }
+    if (strings.count($s, "#") > 1) {
         return false;
     }
     def hasScheme as bool init regex.matches("^[A-Za-z][A-Za-z0-9+.-]*:", $s);
@@ -418,7 +425,8 @@ func isAuthority(a as string) {
             return false;
         }
         def port as string init $host[$close + 1..len($host)];
-        return isIPv6($host[1..$close]) and
+        def literal as string init $host[1..$close];
+        return (isIPv6($literal) or regex.matches(IP_FUTURE, $literal)) and
             regex.matches("^(?::[0-9]*)?$", $port);
     }
     if (strings.contains($host, "[") or strings.contains($host, "]")) {

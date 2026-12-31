@@ -182,3 +182,19 @@ func testFormatVocabularyFailsUnknownFormats() {
         assertFormats(compile(json.decode('{"format": "made-up-format"}')), true),
         json.decode('"x"')));
 }
+
+func testUriHasOneFragment() {
+    for (def text in ["http://a#b#c", "a#b#c", "##"]) {
+        testing.assertFalse(isUri($text, false));
+    }
+    testing.assertFalse(isUri("http://a#b#c", true));
+    testing.assertTrue(isUri("http://a/b?c#d", true));
+}
+
+func testUriTakesAFutureIpLiteral() {
+    testing.assertTrue(isUri("http://[v1.x]/", true));
+    testing.assertTrue(isUri("http://u@[vF0.a:b]:80/", true));
+    for (def host in ["v1.", "v.x", "vg.x", "v1", "1.x", "v1.a/b"]) {
+        testing.assertFalse(isUri("http://[" + $host + "]/", true));
+    }
+}

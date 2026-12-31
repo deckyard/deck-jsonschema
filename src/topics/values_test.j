@@ -263,3 +263,70 @@ func testPatternReadsSurrogatePairs() {
     def s as Schema init compile(json.decode('{"pattern": "^\\uD83D\\uDE00$"}'));
     testing.assertTrue(isValid($s, json.decode('"😀"')));
 }
+
+func testMultipleOfPastEighteenDigits() {
+    def three as Schema init compile(json.decode('{"multipleOf": 3}'));
+    testing.assertFalse(isValid($three, json.decode("300000000000000000000000000001")));
+    testing.assertTrue(isValid($three, json.decode("300000000000000000000000000003")));
+    testing.assertTrue(isValid($three, json.decode("-3000000000000000000000000000030")));
+    def two as Schema init compile(json.decode('{"multipleOf": 2}'));
+    testing.assertFalse(isValid($two, json.decode("10000000000000000001")));
+    testing.assertTrue(isValid($two, json.decode("10000000000000000002")));
+    # The remainder of 20 digits by 17, and a divisor with trailing zeros.
+    def wide as Schema init compile(json.decode('{"multipleOf": 99999999999999999}'));
+    testing.assertTrue(isValid($wide, json.decode("12299999999999999877")));
+    testing.assertFalse(isValid($wide, json.decode("12299999999999999878")));
+    def tens as Schema init compile(json.decode('{"multipleOf": 1e20}'));
+    testing.assertFalse(isValid($tens, json.decode("300000000000000000001")));
+    testing.assertTrue(isValid($tens, json.decode("300000000000000000000")));
+}
+
+func testAnUnknownTypeNameIsASchemaError() {
+    for (def text in ['{"type": "strng"}', '{"type": ["string", "nul"]}', '{"type": "Object"}']) {
+        def s as Schema init compile(json.decode($text));
+        testing.assertThrowsArgs("validate", [$s, json.decode('"x"')], ERROR_KIND);
+    }
+}
+
+func testAFormatThatIsNotAStringIsASchemaError() {
+    def s as Schema init compile(json.decode('{"format": 5}'));
+    testing.assertThrowsArgs("validate", [$s, json.decode('"x"')], ERROR_KIND);
+}
+
+# Whether a pattern matches a text, through a compiled schema.
+func matchesPattern(pattern as string, text as string) {
+    def s as Schema init compile(json.decode('{"pattern": ' + json.encode($pattern) + '}'));
+    return isValid($s, json.decode(json.encode($text)));
+}
+
+func testNonSpaceInAClassIsEcma() {
+    def nbsp as string init convert.fromCodepoint(160);
+    testing.assertFalse(matchesPattern('^[\S]$', $nbsp));
+    testing.assertFalse(matchesPattern('^[\S ]+$', "a" + $nbsp));
+    testing.assertTrue(matchesPattern('^[\S ]+$', "a b"));
+    testing.assertTrue(matchesPattern('^[\s\S]+$', "a \n" + $nbsp));
+    testing.assertTrue(matchesPattern('^[-\S^\n]{3}$', "^\n-"));
+    testing.assertTrue(matchesPattern('^[^\S]$', $nbsp));
+    testing.assertFalse(matchesPattern('^[^\S]$', "a"));
+    # White space other than a line break.
+    testing.assertTrue(matchesPattern('^[^\S\r\n]+$', " \t" + $nbsp));
+    testing.assertFalse(matchesPattern('^[^\S\r\n]$', "\n"));
+    testing.assertFalse(matchesPattern('^[^\S\r\n]$', "a"));
+    testing.assertFalse(matchesPattern('[^\s\S]', "a" + $nbsp));
+    # Outside the class the meaning is unchanged.
+    testing.assertTrue(matchesPattern('^[\S][a]\S$', "xab"));
+}
+
+func testEcmaSpaceListsAreTheSame() {
+    def count as int init 0;
+    for (def point in 0..65536) {
+        if ($point >= 55296 and $point <= 57343) {
+            continue;
+        }
+        if (regex.matches("[" + ECMA_SPACE + "]", convert.fromCodepoint($point))) {
+            testing.assertTrue(lists.contains(ECMA_SPACE_POINTS, $point));
+            $count = $count + 1;
+        }
+    }
+    testing.assertEqual($count, len(ECMA_SPACE_POINTS));
+}

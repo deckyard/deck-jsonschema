@@ -18,6 +18,7 @@
 use json;
 use strings;
 use convert;
+use encoding;
 use decimal;
 use lists;
 use maps;

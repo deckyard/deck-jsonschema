@@ -7,11 +7,6 @@
 # `anyOf`, `oneOf`, `not`, `if` / `then` / `else`).
 # Spliced into jsonschema.j via include - not a standalone module.
 
-# How many references in a row evaluation may follow without moving into the
-# instance before it is taken to be a cycle. A recursive schema that walks a
-# deep instance moves on every level, so it is not limited by this.
-def const MAX_DEPTH as int init 200;
-
 # The keywords the dispatcher runs, by kind: those that apply in place to
 # any value, the single-value keywords of `valueKeyword`, and those that act
 # only on an object or only on an array. Anything else is passed over:
@@ -134,7 +129,8 @@ func start(s as Schema, fast as bool) {
         schemaPath: "",
         instancePath: "",
         scope: $s.base + "\n",
-        depth: 0,
+        resources: 1,
+        refs: "",
         refAt: "",
         fast: $fast,
         validation: ($flags & DIALECT_VALIDATION) != 0,
@@ -156,6 +152,9 @@ func start(s as Schema, fast as bool) {
  */
 func enter(s as Schema, here as Here, base as string) {
     $here.base = $base;
+    if (not strings.contains("\n" + $here.scope, "\n" + $base + "\n")) {
+        $here.resources = $here.resources + 1;
+    }
     $here.scope = $here.scope + $base + "\n";
     if (maps.has($s.dialects, $base)) {
         def flags as int init $s.dialects[$base];
@@ -174,6 +173,7 @@ func enter(s as Schema, here as Here, base as string) {
  * @param schemaStep {string} the escaped pointer from here to the subschema
  * @param instanceStep {string} the escaped pointer from the current value, or `""`
  * @return {Here} the subschema's position, adjusted for any `$id`
+ * @throws {Error} kind `jsonschema` when its `$id` has a fragment
  */
 func into(
     s as Schema,
@@ -185,10 +185,7 @@ func into(
     $next.schemaPath = $here.schemaPath + $schemaStep;
     $next.instancePath = $here.instancePath + $instanceStep;
     if (kindAt($node, "/$id") == "string") {
-        $next = enter(
-            $s,
-            $next,
-            stripFragment(uri.resolve($here.base, json.asString($node, "/$id"))));
+        $next = enter($s, $next, ownUri($here.base, json.asString($node, "/$id")));
     }
     return $next;
 }
@@ -324,7 +321,8 @@ func merge(a as Outcome, b as Outcome) {
  * @param inst {json.Value} the value
  * @param dynamic {bool} whether this is `$dynamicRef`
  * @return {Outcome} the referenced schema's outcome, annotations included
- * @throws {Error} kind `jsonschema` when the reference resolves to nothing, or loops
+ * @throws {Error} kind `jsonschema` when the reference resolves to nothing, or leads back
+ *   to itself at the same instance location
  */
 func reference(s as Schema, node as json.Value, here as Here, inst as json.Value, dynamic as bool) {
     def k as string init "$ref";
@@ -344,14 +342,20 @@ func reference(s as Schema, node as json.Value, here as Here, inst as json.Value
     }
     def next as Here init $here;
     if ($here.instancePath != $here.refAt) {
-        $next.depth = 0;
+        $next.refs = "";
         $next.refAt = $here.instancePath;
     }
-    if ($next.depth >= MAX_DEPTH) {
+    # The same target at the same location repeats for ever, unless a
+    # `$dynamicRef` below it would now find an anchor in a resource entered
+    # since, or other vocabularies are in force.
+    def step as string init convert.toString($here.resources) + " " +
+        convert.toString($here.validation) + " " + convert.toString($here.strict) + " " +
+        strings.replace($t.location, "\n", "%0A") + "\n";
+    if (strings.contains("\n" + $next.refs, "\n" + $step)) {
         badSchema($here, $k + " " + $ref + " recurses without end");
     }
+    $next.refs = $next.refs + $step;
     $next.schemaPath = $here.schemaPath + "/" + escapeToken($k);
-    $next.depth = $next.depth + 1;
     if ($t.base != $here.base) {
         $next = enter($s, $next, $t.base);
     }
